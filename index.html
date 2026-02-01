@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pathik Pro | Full System</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { --gold: #FFD700; --dark: #000; --card: #111; --text: #eee; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--dark); color: var(--text); }
+
+        .screen { display: none; min-height: 100vh; padding: 20px; padding-bottom: 90px; }
+        .active { display: block; }
+        .card { background: var(--card); border: 1px solid #333; border-radius: 12px; padding: 15px; margin-bottom: 12px; }
+        .btn-gold { width: 100%; padding: 15px; border-radius: 10px; border: none; background: var(--gold); color: #000; font-weight: bold; cursor: pointer; }
+        .input-box { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #000; color: #fff; }
+        
+        /* Navigation */
+        nav { position: fixed; bottom: 0; width: 100%; background: #000; display: flex; height: 70px; border-top: 1px solid #222; }
+        .nav-btn { flex: 1; text-align: center; color: #666; font-size: 11px; padding-top: 12px; }
+        .nav-btn.active { color: var(--gold); }
+        .nav-btn i { font-size: 22px; display: block; }
+    </style>
+</head>
+<body>
+
+    <audio id="ringtone" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" loop></audio>
+
+    <div id="scr-user-auth" class="screen active">
+        <h2 style="color:var(--gold); text-align:center; margin: 30px 0;">Pathik Pro</h2>
+        <div class="card">
+            <input type="text" id="u-name" class="input-box" placeholder="আপনার নাম">
+            <input type="number" id="u-phone" class="input-box" placeholder="মোবাইল নম্বর">
+            <button class="btn-gold" onclick="userLogin()">শুরু করুন</button>
+        </div>
+    </div>
+
+    <div id="scr-home" class="screen">
+        <h3>গাড়ি বুক করুন</h3>
+        <div class="card" onclick="setV('বাইক', 10)">বাইক (৳১০/কিমি)</div>
+        <div class="card" onclick="setV('অটো', 15)">অটো (৳১৫/কিমি)</div>
+        <div class="card" onclick="setV('টোটো', 12)">টোটো (৳১২/কিমি)</div>
+        <div class="card" onclick="setV('কার', 30)">কার (৳৩০/কিমি)</div>
+    </div>
+
+    <div id="scr-confirm" class="screen">
+        <div class="card">
+            <input type="text" id="p-up" class="input-box" placeholder="কোথা থেকে?">
+            <input type="text" id="p-drop" class="input-box" placeholder="কোথায়?">
+            <input type="number" id="p-dist" class="input-box" placeholder="কিমি" oninput="document.getElementById('f-txt').innerText='৳ '+(this.value*selRate)">
+            <h2 id="f-txt" style="text-align:center; color:var(--gold);">৳ 0</h2>
+            <button class="btn-gold" onclick="bookRide()">রাইড খুঁজুন</button>
+        </div>
+    </div>
+
+    <div id="scr-driver" class="screen">
+        <h3>ড্রাইভার পোর্টাল</h3>
+        <div id="d-auth-box">
+            <div class="card">
+                <h4>লগইন</h4>
+                <input type="number" id="dl-phone" class="input-box" placeholder="ফোন নম্বর">
+                <button class="btn-gold" onclick="driverLogin()">লগইন</button>
+            </div>
+            <div class="card">
+                <h4>নতুন ড্রাইভার রেজিস্ট্রেশন</h4>
+                <input type="text" id="dr-name" class="input-box" placeholder="পুরো নাম">
+                <input type="number" id="dr-phone" class="input-box" placeholder="ফোন নম্বর">
+                <select id="dr-type" class="input-box">
+                    <option value="বাইক">বাইক</option>
+                    <option value="অটো">অটো</option>
+                    <option value="টোটো">টোটো</option>
+                    <option value="কার">কার</option>
+                </select>
+                <button class="btn-gold" onclick="driverSignup()">একাউন্ট খুলুন</button>
+            </div>
+        </div>
+        
+        <div id="d-dash" style="display:none;">
+            <div id="d-status" class="card"></div>
+            <div id="req-card" class="card" style="display:none; border:2px solid var(--gold);">
+                <p id="req-det"></p>
+                <button class="btn-gold" onclick="accept()">গ্রহণ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <nav>
+        <div class="nav-btn active" onclick="show('scr-home')"><i class="fa fa-home"></i>হোম</div>
+        <div class="nav-btn" onclick="show('scr-driver')"><i class="fa fa-shuttle-space"></i>ড্রাইভার</div>
+        <div class="nav-btn" onclick="adminLogin()"><i class="fa fa-lock"></i>অ্যাডমিন</div>
+    </nav>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAsm8u_mH_rX0hQ7L6lS2l_N3u7Z9j9f0",
+        databaseURL: "https://public-service-11054-default-rtdb.firebaseio.com"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let user = null, driver = null, selV = "", selRate = 0;
+
+    function show(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    // কাস্টমার
+    function userLogin() {
+        user = { name: document.getElementById('u-name').value, ph: document.getElementById('u-phone').value };
+        if(user.name && user.ph) show('scr-home');
+    }
+
+    function setV(v, r) { selV = v; selRate = r; show('scr-confirm'); }
+
+    function bookRide() {
+        const ride = {
+            cust: user.name, ph: user.ph,
+            from: document.getElementById('p-up').value,
+            to: document.getElementById('p-drop').value,
+            fare: document.getElementById('p-dist').value * selRate,
+            vtype: selV, status: 'pending'
+        };
+        db.ref('active_rides').set(ride).then(() => alert("ড্রাইভারের জন্য অপেক্ষা করুন..."));
+    }
+
+    // ড্রাইভার সাইন-আপ (নতুন)
+    function driverSignup() {
+        const name = document.getElementById('dr-name').value;
+        const ph = document.getElementById('dr-phone').value;
+        const type = document.getElementById('dr-type').value;
+
+        if(!name || !ph) return alert("সব তথ্য দিন");
+
+        db.ref('drivers/' + ph).set({
+            name: name, phone: ph, vtype: type,
+            status: 'deactive', last_paid: 0
+        }).then(() => {
+            alert("রেজিস্ট্রেশন সফল! এখন লগইন করুন এবং এক্টিভেশনের জন্য অ্যাডমিনকে ফোন দিন।");
+        });
+    }
+
+    // ড্রাইভার লগইন
+    function driverLogin() {
+        const ph = document.getElementById('dl-phone').value;
+        db.ref('drivers/' + ph).on('value', snap => {
+            if(!snap.exists()) return alert("এই নম্বরে কোনো একউন্ট নেই!");
+            const d = snap.val();
+            const now = Date.now();
+            
+            document.getElementById('d-auth-box').style.display = 'none';
+            document.getElementById('d-dash').style.display = 'block';
+
+            if(now - d.last_paid > 7*24*60*60*1000) {
+                document.getElementById('d-status').innerHTML = "<h3 style='color:red'>ID Expired! ৳৫০ দিন</h3>";
+            } else {
+                driver = d;
+                document.getElementById('d-status').innerHTML = "<h3 style='color:green'>অনলাইন ✅</h3>";
+                listen();
+            }
+        });
+    }
+
+    function listen() {
+        db.ref('active_rides').on('value', snap => {
+            const r = snap.val();
+            if(r && r.status === 'pending' && r.vtype === driver.vtype) {
+                document.getElementById('req-card').style.display = 'block';
+                document.getElementById('req-det').innerText = r.from + " থেকে " + r.to;
+                document.getElementById('ringtone').play();
+            } else {
+                document.getElementById('req-card').style.display = 'none';
+                document.getElementById('ringtone').pause();
+            }
+        });
+    }
+
+    function adminLogin() {
+        if(prompt("Pass?") === "787648255") {
+            // অ্যাডমিন লজিক... আপনি আগের মতোই পেমেন্ট একসেপ্ট করবেন
+            alert("অ্যাডমিন মোড অন হয়েছে। ড্রাইভার লিস্ট চেক করুন।");
+        }
+    }
+</script>
+</body>
+</html>
